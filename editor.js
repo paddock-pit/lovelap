@@ -72,7 +72,7 @@ input[type=range]{width:100%;accent-color:#7a3fd0}
 .ll-modal{position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;background:rgba(10,8,20,.45);padding:20px}
 `;
 
-const tabs = [['links', 'link', '링크'], ['profile', 'person', '프로필'], ['music', 'music_note', '음악'], ['look', 'palette', '꾸미기'], ['manage', 'manage_accounts', '관리']];
+const tabs = [['links', 'link', '링크'], ['profile', 'person', '프로필'], ['music', 'music_note', '음악'], ['look', 'palette', '꾸미기'], ['info', 'article', '인포'], ['manage', 'manage_accounts', '관리']];
 const opened = new Set();
 
 export function mountEditor(ctx) {
@@ -125,7 +125,7 @@ export function mountEditor(ctx) {
   const B = () => root.getElementById('body');
   function body() {
     const el = B(); if (!el) return;
-    ({ links: linksTab, profile: profileTab, music: musicTab, look: lookTab, manage: manageTab })[tab](el);
+    ({ links: linksTab, profile: profileTab, music: musicTab, look: lookTab, info: infoTab, manage: manageTab })[tab](el);
   }
 
   // 입력 칸 연결 도우미
@@ -366,6 +366,40 @@ export function mountEditor(ctx) {
     bindInputs(el, () => d.look, () => ctx.onChange(d, { now: true }));
   }
 
+  /* ───────── 인포 (러브인포처럼 HTML 한 장) ───────── */
+  function infoTab(el) {
+    d.info ??= { on: false, url: '', name: '', size: 0, mode: 'full', bg: '#111111', title: '' };
+    const I = d.info, url = ctx.pageUrl(ctx.handle) + (ctx.pageUrl('').includes('#') ? '-info' : '/info');
+    el.innerHTML = `<p class="hint">러브인포처럼 HTML 파일 한 장을 그대로 보여 주는 인포 페이지예요. 링크 페이지와 따로 열려요.</p>
+      <h3 style="margin-top:0">인포 주소</h3>
+      <div class="row"><input type="text" value="${esc(ctx.pageUrl(ctx.handle))}/info" readonly><button class="btn sm" id="icp">${ms('link')}복사</button></div>
+      <label class="chk" style="margin-top:12px"><input type="checkbox" id="ion" ${I.on ? 'checked' : ''}>인포 페이지 켜기</label>
+      <h3>HTML 파일</h3>
+      <div class="box">${I.url ? `<b>${esc(I.name || 'info.html')}</b> <span class="hint">${I.size ? (I.size / 1024 / 1024).toFixed(2) + 'MB' : ''}</span>` : '<span class="hint">아직 없어요</span>'}
+        <div class="row" style="margin-top:8px"><button class="btn pri sm" id="iup">${ms('upload_file')}${I.url ? 'HTML 파일 바꾸기' : 'HTML 파일 올리기'}</button>${I.url ? `<button class="btn sm danger" id="idel">빼기</button>` : ''}</div>
+        <p class="hint" style="margin:8px 0 0">.html 파일 하나 (20MB까지). 스크립트 · 애니메이션 · 음악 다 그대로 돌아가요.</p></div>
+      <h3>보이는 방식</h3>
+      ${seg('mode', [['full', 'fullscreen', '화면 전체'], ['phone', 'smartphone', '휴대폰 맞춤']], I.mode)}
+      <p class="hint" style="margin-top:6px">휴대폰 맞춤: PC에서 보면 가운데에 폰 화면 크기로 나와요. 폰에서는 둘 다 화면을 꽉 채워요.</p>
+      <div class="row"><label style="margin:0">바깥 배경색</label><input type="color" id="ibg" value="${okColor(I.bg, '#111111')}"></div>
+      <label>탭 제목</label><input type="text" id="ititle" value="${esc(I.title)}" maxlength="60" placeholder="${esc(d.profile.name || ctx.handle)}">
+      <div class="row" style="margin-top:14px"><a class="btn" href="${esc(ctx.pageUrl(ctx.handle))}/info" target="_blank" rel="noopener">${ms('open_in_new')}인포 열어 보기</a></div>`;
+    const $ = s => el.querySelector(s);
+    $('#icp').onclick = () => copy(ctx.pageUrl(ctx.handle) + '/info');
+    $('#ion').onchange = e => { I.on = e.target.checked; commit({ now: true }); };
+    $('#ititle').oninput = e => { I.title = e.target.value; commit(); };
+    $('#ibg').onchange = e => { I.bg = e.target.value; commit(); };
+    bindSeg(el, (k, v) => { I.mode = v; });
+    $('#iup').onclick = async () => {
+      const f = await pickFile('.html,.htm,text/html'); if (!f) return;
+      if (f.size > 20e6) return toast('20MB까지예요');
+      toast('올리는 중…');
+      try { const u = await ctx.be.putHtml(f); I.url = u; I.name = f.name; I.size = f.size; I.on = true; commit({ now: true }); toast('올렸어요'); infoTab(el); }
+      catch (e) { console.error(e); toast(e.message === 'nostorage' ? '파일 저장소(Storage)가 꺼져 있어요' : '올리지 못했어요'); }
+    };
+    $('#idel') && ($('#idel').onclick = async () => { if (await ask({ title: '인포 HTML을 뺄까요?', ok: '빼기', danger: true })) { I.url = ''; I.name = ''; I.size = 0; I.on = false; commit({ now: true }); infoTab(el); } });
+  }
+
   /* ───────── 관리 ───────── */
   async function manageTab(el) {
     const url = ctx.pageUrl(ctx.handle);
@@ -379,7 +413,7 @@ export function mountEditor(ctx) {
       ${seg('privacy', [['public', 'public', '모두'], ['login', 'login', '로그인한 사람만'], ['password', 'lock', '비밀번호'], ['private', 'visibility_off', '나만 보기']], d.privacy)}
       ${d.privacy === 'password' ? `<label>페이지 비밀번호 (8자 이상)</label><input type="password" id="ppw" value="${esc(d.privacyPw || '')}" autocomplete="new-password">` : ''}
       <h3>러브링크에서 가져오기</h3>
-      <p class="hint">러브링크 관리 → 「백업 파일 받기」로 받은 파일을 넣으면 자유 CSS · 음악 · 프로필 · 모양을 옮겨 와요. 링크는 고르면 같이 가져와요.</p>
+      <p class="hint">러브링크 관리 → 「백업 파일 받기」(json) 나 「사진 포함 백업 (zip)」으로 받은 파일을 넣으면 자유 CSS · 음악 · 프로필 · 모양을 옮겨 와요. 링크는 고르면 같이 가져와요.</p>
       <label class="chk"><input type="checkbox" id="imlinks">링크도 같이 가져오기 (지금 링크는 지워져요)</label>
       <button class="btn" id="imp">${ms('download')}러브링크 백업 파일 넣기</button>
       <h3>백업</h3>
@@ -398,10 +432,39 @@ export function mountEditor(ctx) {
     bindSeg(el, async (k, v) => { d.privacy = v; if (v === 'password' && (d.privacyPw || '').length < 8) toast('페이지 비밀번호를 8자 이상 넣어 주세요'); manageTab(el); });
     $('#ppw') && $('#ppw').addEventListener('input', e => { d.privacyPw = e.target.value; if (d.privacyPw.length >= 8) commit(); });
     $('#imp').onclick = async () => {
-      const f = await pickFile('.json,application/json'); if (!f) return;
+      const f = await pickFile('.json,.zip,application/json,application/zip'); if (!f) return;
       try {
-        const j = JSON.parse(await f.text());
-        const n = fromLuvlinks(j, d, $('#imlinks').checked);
+        let j, files = null, zip = null;
+        if (/\.zip$/i.test(f.name) || f.type.includes('zip')) {
+          toast('zip 여는 중…');
+          const JSZip = await loadJSZip();
+          zip = await JSZip.loadAsync(f);
+          const bj = zip.file('backup.json'); if (!bj) throw new Error('nobackup');
+          j = JSON.parse(await bj.async('string'));
+          const fj = zip.file('files.json'); if (fj) files = JSON.parse(await fj.async('string')).files || null;
+        } else j = JSON.parse(await f.text());
+        if (j && j.page && !j.links) j = j.page;   // 러브링크 백업은 page 안에 들어 있어요
+        let n = fromLuvlinks(j, d, $('#imlinks').checked);
+        // zip 안의 사진 · 음악을 러브랩 저장소로 옮겨요 (러브링크가 닫혀도 남게)
+        if (zip && files) {
+          const urls = Object.keys(files); let k = 0;
+          const moved = new Map();
+          for (const u of urls) {
+            k++; toast(`사진 옮기는 중… ${k}/${urls.length}`);
+            try {
+              const zf = zip.file(files[u]); if (!zf) continue;
+              const blob = await zf.async('blob');
+              const type = /\.png$/i.test(files[u]) ? 'image/png' : /\.gif$/i.test(files[u]) ? 'image/gif' : /\.webp$/i.test(files[u]) ? 'image/webp' : /\.(mp3|m4a|ogg|wav)$/i.test(files[u]) ? 'audio/mpeg' : 'image/jpeg';
+              const file = new File([blob], files[u].split('/').pop(), { type });
+              let ref;
+              if (type.startsWith('audio')) { if (!ctx.be.storage) continue; ref = await ctx.be.putAudio(file); }
+              else { const data = await shrinkImage(file, 1600, .86); ref = await ctx.be.putImage(data); cacheAsset(ref, data); }
+              moved.set(u, ref);
+            } catch (e) { console.error(e); }
+          }
+          const txt = JSON.stringify(n).replace(/"(https?:[^"]+)"/g, (m, u) => moved.has(u) ? JSON.stringify(moved.get(u)) : m);
+          n = JSON.parse(txt);
+        }
         d = n; ctx.data = d; commit({ now: true, music: true, css: true }); toast('가져왔어요'); manageTab(el);
       } catch (e) { console.error(e); toast('러브링크 백업 파일이 아닌 것 같아요'); }
     };
@@ -502,4 +565,10 @@ export async function publicData(d) {
     }
   }
   return p;
+}
+
+let jszipP = null;
+function loadJSZip() {
+  if (window.JSZip) return Promise.resolve(window.JSZip);
+  return jszipP ??= new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; sc.onload = () => res(window.JSZip); sc.onerror = rej; document.head.appendChild(sc); });
 }

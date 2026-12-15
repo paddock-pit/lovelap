@@ -74,6 +74,7 @@ function demo() {
     storage: false,
     async putImage(dataUrl) { const id = rid() + rid(); db.assets[id] = { uid: user.uid, data: dataUrl }; save(); return 'asset:' + id; },
     async putAudio() { throw new Error('nostorage'); },
+    async putHtml(file) { const r = new FileReader(); const data = await new Promise(res => { r.onload = () => res(r.result); r.readAsDataURL(new Blob([file], { type: 'text/html;charset=utf-8' })); }); const id = rid() + rid(); db.assets[id] = { uid: user.uid, data }; try { localStorage.setItem(K, JSON.stringify(db)); } catch { } return 'asset:' + id; },
     async getAsset(id) { return db.assets[id]?.data || ''; },
     async hit(h) { const d = todayKey(); const s = (db.stats[h] ??= {}); (s[d] ??= {}).views = (s[d].views || 0) + 1; save(); },
     async click(h, id) { const d = todayKey(); const s = (db.stats[h] ??= {}); (s[d] ??= {})['c_' + id] = (s[d]['c_' + id] || 0) + 1; save(); },
@@ -192,6 +193,11 @@ async function firebase(cfg) {
         await S.uploadString(r, dataUrl, 'data_url'); return S.getDownloadURL(r);
       }
       const id = rid() + rid(); await setDoc(D('assets', id), { uid: me().uid, data: dataUrl }); return 'asset:' + id;
+    },
+    async putHtml(file) {
+      if (!st) throw new Error('nostorage');
+      const r = S.ref(st, `u/${me().uid}/info-${rid()}${rid()}.html`);
+      await S.uploadBytes(r, file, { contentType: 'text/html; charset=utf-8' }); return S.getDownloadURL(r);
     },
     async putAudio(file) {
       if (!st) throw new Error('nostorage');

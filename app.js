@@ -41,8 +41,10 @@ async function route() {
   reset();
   try {
     if (!r) return home();
-    let h = r.toLowerCase();
-    if (!/^[a-z0-9-]{1,20}$/.test(h)) { const t = await be.resolveAlias(r); if (!t) return notFound(); h = t; }
+    const [first, sub] = r.split('/');
+    let h = first.toLowerCase();
+    if (!/^[a-z0-9-]{1,20}$/.test(h)) { const t = await be.resolveAlias(first); if (!t) return notFound(); h = t; }
+    if (sub === 'info') return view(h, true);
     return view(h);
   } catch (e) { console.error(e); app().innerHTML = `<div class="site-wrap"><p>문제가 생겼어요. 새로고침해 주세요.</p></div>`; }
 }
@@ -106,8 +108,25 @@ function gate(kind, h, onPw) {
   $('#pf') && ($('#pf').onsubmit = async e => { e.preventDefault(); const ok = await onPw($('#pw').value); if (!ok) $('#pm').textContent = '비밀번호가 달라요'; });
 }
 
+/* ───────── 인포 (러브인포처럼 HTML 한 장) ───────── */
+async function infoView(h, data, owner) {
+  const inf = data.info || {};
+  if (!inf.on || !inf.url) {
+    app().innerHTML = `<main class="hero"><div class="hero-in"><h2>아직 인포가 없어요</h2>${owner ? `<p>링크 페이지의 「편집 → 인포」에서 HTML 파일을 올려 주세요.</p><a class="sbtn pri" href="${usePath ? '/' + h : '#' + h}">링크 페이지로</a>` : ''}</div></main>`;
+    return;
+  }
+  await resolveAssets(data, be);
+  const src = img(inf.url);
+  document.body.className = 'info-view info-' + (inf.mode === 'phone' ? 'phone' : 'full');
+  document.title = inf.title || data.profile?.name || h;
+  app().innerHTML = `<div class="iv-wrap" style="--ivbg:${/^#[0-9a-f]{3,8}$/i.test(inf.bg || '') ? inf.bg : '#111'}">
+    <iframe class="iv-frame" src="${esc(src)}" title="${esc(inf.title || h)}" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-modals allow-downloads" allow="autoplay; fullscreen; clipboard-write; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+    ${owner ? `<a class="iv-edit" href="${usePath ? '/' + h : '#' + h}">${ms('edit')}편집</a>` : ''}</div>`;
+  if (!owner && !store.sget('ll-hiti-' + h)) { store.sset('ll-hiti-' + h, '1'); be.hit(h); }
+}
+
 /* ───────── 링크 페이지 ───────── */
-async function view(h) {
+async function view(h, info = false) {
   const pub = await be.getPublic(h);
   if (!pub) return notFound();
   if (pub.status === 'moved') {
@@ -132,6 +151,7 @@ async function view(h) {
     data.look = { ...defaultPage(h).look, ...data.look, show: { ...defaultPage(h).look.show, ...(data.look?.show || {}) } };
     data.profile = { ...defaultPage(h).profile, ...data.profile };
     data.music = { ...defaultPage(h).music, ...data.music };
+    if (info) return infoView(h, data, owner);
     mount(h, data, owner);
   }
 }
