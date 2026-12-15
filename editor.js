@@ -423,6 +423,9 @@ export function mountEditor(ctx) {
       <p class="hint">${Date.now() < nextOk ? `다음 변경은 ${new Date(nextOk).toLocaleDateString('ko-KR')}부터 돼요.` : '옛 주소는 7일 동안 새 주소로 넘겨 줘요.'}</p>
       ${admin ? `<h3>트친 초대</h3><p class="hint">트친의 구글 이메일을 넣으면 그 계정으로 가입할 수 있어요.</p>
         <div class="row"><input type="email" id="al" placeholder="friend@gmail.com" autocapitalize="off"><button class="btn sm" id="aladd">초대</button></div><div id="alls"></div>` : ''}
+      <h3>내 페이지들</h3>
+      <p class="hint">같은 계정으로 페이지를 여러 개 만들 수 있어요 (예: yvan · demon · dieter). 페이지마다 링크와 인포가 따로예요.</p>
+      <a class="btn" href="${esc(ctx.pageUrl(''))}">${ms('add')}페이지 목록 · 새로 만들기</a>
       <h3>로그인</h3><button class="btn" id="out">${ms('logout')}로그아웃</button>
       <h3 style="color:#d0303f">페이지 삭제</h3>
       <p class="hint">지우면 되돌릴 수 없어요. 확인을 위해 내 주소를 그대로 적어 주세요.</p>

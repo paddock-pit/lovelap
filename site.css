@@ -45,3 +45,10 @@ body.info-view{margin:0;overflow:hidden;background:#111}
 .info-phone .iv-frame{width:min(430px,100%);height:min(932px,100dvh)}
 @media (min-width:600px){.info-phone .iv-frame{border-radius:28px;box-shadow:0 24px 70px rgba(0,0,0,.45)}}
 .iv-edit{position:fixed;right:14px;top:14px;z-index:5;display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 14px;border-radius:99px;background:#16131dcc;color:#fff;font:700 13px Pretendard,sans-serif;text-decoration:none;backdrop-filter:blur(8px)}
+
+/* 내 페이지 목록 */
+.mypages{display:flex;flex-direction:column;gap:8px;margin:0 0 18px;text-align:start}
+.mp{display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(255,255,255,.75);border:1px solid #ddd0f5;border-radius:16px;padding:10px 12px}
+.mp b{font-size:16px;color:#3a2a5e}
+.mp span{display:flex;gap:6px}
+.sbtn.sm{min-height:36px;padding:0 14px;font-size:13px}

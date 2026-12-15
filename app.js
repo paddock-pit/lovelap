@@ -52,17 +52,18 @@ async function route() {
 /* ───────── 첫 화면 ───────── */
 async function home() {
   document.title = SITE;
-  const u = be.user(); let mine = null;
-  if (u) { try { mine = await be.myHandle(); } catch { } }
+  const u = be.user(); let mine = [];
+  if (u) { try { mine = await be.myHandles(); } catch { } }
+  const link = h => usePath ? '/' + h : '#' + h;
   app().innerHTML = `<main class="hero">
     <div class="hero-in">
       <svg class="heart-track" viewBox="-20 -18 40 36" aria-hidden="true"><path d="M0 14C-11 6-16 0-16-6a8 8 0 0 1 16-2 8 8 0 0 1 16 2C16 0 11 6 0 14Z"/><circle r="1.6"><animateMotion dur="5s" repeatCount="indefinite" path="M0 14C-11 6-16 0-16-6a8 8 0 0 1 16-2 8 8 0 0 1 16 2C16 0 11 6 0 14Z"/></circle></svg>
       <h1>LOVE<b>LAP</b></h1>
       <p>링크 한 장에 내 홈들을 모아요. 음악도 틀고, 꾸미기는 자유 CSS로.</p>
+      ${mine.length ? `<div class="mypages">${mine.map(h => `<div class="mp"><b>/${esc(h)}</b><span><a class="sbtn sm" href="${link(h)}" data-go="${esc(h)}">링크</a><a class="sbtn sm" href="${link(h + '/info')}" data-go="${esc(h)}/info">인포</a></span></div>`).join('')}</div>` : ''}
       <div class="hero-btns">
-        ${mine ? `<a class="sbtn pri" href="${usePath ? '/' + mine : '#' + mine}" data-go="${mine}">내 페이지로</a>`
-          : u ? `<button class="sbtn pri" id="mk">내 페이지 만들기</button>` : `<button class="sbtn pri" id="in">${ms('login')}Google로 시작하기</button>`}
-        ${u ? `<button class="sbtn" id="out">로그아웃</button>` : ''}
+        ${u ? `<button class="sbtn pri" id="mk">${mine.length ? '페이지 하나 더 만들기' : '내 페이지 만들기'}</button><button class="sbtn" id="out">로그아웃</button>`
+          : `<button class="sbtn pri" id="in">${ms('login')}Google로 시작하기</button>`}
       </div>
       <div id="extra"></div>
     </div></main>`;

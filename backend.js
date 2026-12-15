@@ -36,7 +36,8 @@ function demo() {
       return { status: 'ok', data: p.data, uid: p.uid };
     },
     async resolveAlias(a) { return db.aliases[a]?.handle || null; },
-    async myHandle() { return db.users[user?.uid]?.handle || null; },
+    async myHandle() { return (await this.myHandles())[0] || null; },
+    async myHandles() { const u = db.users[user?.uid] || {}; return [...new Set([...(u.handles || []), ...(u.handle ? [u.handle] : [])])].filter(h => db.pages[h] && !db.pages[h].movedTo); },
     async userDoc() { return db.users[user?.uid] || {}; },
     async setUserDoc(patch) { db.users[user.uid] = { ...(db.users[user.uid] || {}), ...patch }; save(); },
     async handleFree(h) { const p = db.pages[h]; return !p || (p.movedTo && p.until < Date.now()); },
@@ -44,7 +45,7 @@ function demo() {
       if (!(await this.handleFree(h))) throw new Error('taken');
       db.pages[h] = { uid: user.uid, privacy: 'public', data, updated: Date.now() };
       db.owners[h] = { uid: user.uid, data };
-      db.users[user.uid] = { ...(db.users[user.uid] || {}), handle: h, changed: 0 };
+      const u0 = db.users[user.uid] || {}; db.users[user.uid] = { ...u0, handle: u0.handle || h, handles: [...new Set([...(u0.handles || []), ...(u0.handle ? [u0.handle] : []), h])] };
       save();
     },
     async getOwner(h) { return db.owners[h]?.data || null; },
@@ -60,7 +61,7 @@ function demo() {
       db.pages[o] = { uid: user.uid, movedTo: n, until: Date.now() + 7 * DAY };
       delete db.owners[o]; delete db.members[o];
       for (const a in db.aliases) if (db.aliases[a].handle === o) db.aliases[a].handle = n;
-      db.users[user.uid] = { ...db.users[user.uid], handle: n, changed: Date.now() };
+      const u1 = db.users[user.uid] || {}; db.users[user.uid] = { ...u1, handle: n, handles: [...new Set([...(u1.handles || []).filter(x => x !== o), n])], changed: Date.now() };
       save();
     },
     async aliases(h) { return Object.keys(db.aliases).filter(a => db.aliases[a].handle === h); },
@@ -69,7 +70,7 @@ function demo() {
     async deletePage(h) {
       delete db.pages[h]; delete db.owners[h]; delete db.members[h];
       for (const a in db.aliases) if (db.aliases[a].handle === h) delete db.aliases[a];
-      db.users[user.uid] = { ...db.users[user.uid], handle: null }; save();
+      const u2 = db.users[user.uid] || {}; const hs = (u2.handles || []).filter(x => x !== h); db.users[user.uid] = { ...u2, handles: hs, handle: hs[0] || null }; save();
     },
     storage: false,
     async putImage(dataUrl) { const id = rid() + rid(); db.assets[id] = { uid: user.uid, data: dataUrl }; save(); return 'asset:' + id; },
@@ -140,7 +141,8 @@ async function firebase(cfg) {
       return { status: 'ok', data: p.data, uid: p.uid };
     },
     async resolveAlias(a) { const s = await getDoc(D('aliases', a)); return s.exists() ? s.data().handle : null; },
-    async myHandle() { const s = await getDoc(D('users', me().uid)); return s.exists() ? s.data().handle || null : null; },
+    async myHandle() { return (await this.myHandles())[0] || null; },
+    async myHandles() { const s = await getDoc(D('users', me().uid)); if (!s.exists()) return []; const u = s.data(); return [...new Set([...(u.handles || []), ...(u.handle ? [u.handle] : [])])]; },
     async userDoc() { const s = await getDoc(D('users', me().uid)); return s.exists() ? s.data() : {}; },
     setUserDoc: patch => setDoc(D('users', me().uid), patch, { merge: true }),
     async handleFree(h) {
@@ -151,7 +153,8 @@ async function firebase(cfg) {
       const u = me(), b = writeBatch(db);
       b.set(D('pages', h), { uid: u.uid, privacy: 'public', data, sealed: null, updated: serverTimestamp() });
       b.set(D('owners', h), { uid: u.uid, data });
-      b.set(D('users', u.uid), { handle: h, changed: 0 }, { merge: true });
+      const us = await getDoc(D('users', u.uid)); const u0 = us.exists() ? us.data() : {};
+      b.set(D('users', u.uid), { handle: u0.handle || h, handles: [...new Set([...(u0.handles || []), ...(u0.handle ? [u0.handle] : []), h])] }, { merge: true });
       await b.commit();
     },
     async getOwner(h) { const s = await getDoc(D('owners', h)); return s.exists() ? s.data().data : null; },
@@ -173,7 +176,8 @@ async function firebase(cfg) {
       b.set(D('pages', o), { uid: u.uid, movedTo: n, until: Timestamp.fromMillis(Date.now() + 7 * DAY) });
       b.delete(D('owners', o)); b.delete(D('members', o));
       for (const a of al) if (a.handle === o) b.update(D('aliases', a.id), { handle: n });
-      b.set(D('users', u.uid), { handle: n, changed: serverTimestamp() }, { merge: true });
+      const us = await getDoc(D('users', u.uid)); const u1 = us.exists() ? us.data() : {};
+      b.set(D('users', u.uid), { handle: n, handles: [...new Set([...(u1.handles || []), ...(u1.handle ? [u1.handle] : [])].filter(x => x !== o).concat(n))], changed: serverTimestamp() }, { merge: true });
       await b.commit();
     },
     async aliases(h) { return (await list(query(collection(db, 'aliases'), where('uid', '==', me().uid)))).filter(a => a.handle === h).map(a => a.id); },
@@ -183,7 +187,8 @@ async function firebase(cfg) {
       const u = me(); const al = await this.aliases(h); const b = writeBatch(db);
       b.delete(D('pages', h)); b.delete(D('owners', h)); b.delete(D('members', h));
       for (const a of al) b.delete(D('aliases', a));
-      b.set(D('users', u.uid), { handle: null }, { merge: true });
+      const us = await getDoc(D('users', u.uid)); const u2 = us.exists() ? us.data() : {}; const hs = [...new Set([...(u2.handles || []), ...(u2.handle ? [u2.handle] : [])])].filter(x => x !== h);
+      b.set(D('users', u.uid), { handles: hs, handle: hs[0] || null }, { merge: true });
       await b.commit();
     },
     storage: !!st,
