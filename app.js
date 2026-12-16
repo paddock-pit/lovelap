@@ -100,7 +100,7 @@ async function claim() {
     try {
       if (!(await be.handleFree(h))) return toast('이미 쓰는 주소예요');
       await be.create(h, defaultPage(h)); go(h);
-    } catch (e) { console.error(e); toast('만들지 못했어요'); }
+    } catch (e) { console.error(e); toast(/permission/i.test(e.code || e.message) ? '쓸 수 없는 주소예요' : '만들지 못했어요'); }
   };
 }
 

@@ -489,7 +489,7 @@ export function mountEditor(ctx) {
       if (!/^[a-z0-9-]{1,20}$/.test(n)) return toast('영문 소문자 · 숫자 · - 로 20자까지');
       if (!(await ask({ title: `주소를 ${n} 으로 바꿀까요?`, body: '30일 동안 다시 못 바꿔요. 옛 주소는 7일 동안 새 주소로 넘겨 줘요.', ok: '바꾸기' }))) return;
       if (!ctx.be.isAdmin() && (await ctx.be.reserved()).includes(n)) return toast('예약된 주소라 쓸 수 없어요');
-      try { await ctx.be.changeHandle(ctx.handle, n); toast('바꿨어요'); ctx.onHandleChanged(n); } catch (e) { toast(e.message === 'taken' ? '이미 쓰는 주소예요' : '바꾸지 못했어요'); }
+      try { await ctx.be.changeHandle(ctx.handle, n); toast('바꿨어요'); ctx.onHandleChanged(n); } catch (e) { toast(e.message === 'taken' ? '이미 쓰는 주소예요' : /permission/i.test(e.code || e.message) ? '쓸 수 없는 주소예요' : '바꾸지 못했어요'); }
     };
     if (admin) {
       const paintAl = async () => { const L = await ctx.be.listAllow().catch(() => []); $('#alls').innerHTML = L.map(e => `<div class="row" style="justify-content:space-between;margin-top:6px"><span>${esc(e)}</span><button class="btn sm" data-rm="${esc(e)}">빼기</button></div>`).join('') || '<p class="hint" style="margin-top:6px">초대한 계정이 없어요.</p>'; $('#alls').querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => { await ctx.be.delAllow(b.dataset.rm); paintAl(); }); };
