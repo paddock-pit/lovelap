@@ -353,8 +353,8 @@ export function mountEditor(ctx) {
       <h3>배경 사진</h3>
       <div class="row"><button class="btn sm" data-bg="bgPc">${ms('desktop_windows')}PC 배경</button><button class="btn sm" data-bg="bgMobile">${ms('smartphone')}폰 배경</button>${L.bgPc || L.bgMobile ? `<button class="btn sm" id="bgclr">지우기</button>` : ''}</div>
       <label>어둡게 ${L.dim}%</label><input type="range" min="0" max="80" data-k="dim" value="${L.dim}">
-      <h3>링크 누를 때</h3>${seg('click', [['none', '', '없음'], ['ripple', '', '물결'], ['curtain', '', '커튼'], ['zoom', '', '카드 확대'], ['blur', '', '흐림']], L.click)}
-      <h3>누르면 반짝</h3>${seg('tap', [['none', '', '없음'], ['heart', '', '♥ 하트'], ['star', '', '★ 별'], ['spark', '', '✦ 반짝이']], L.tap)}`;
+      <h3>링크 누를 때</h3>${seg('click', [['none', '', '없음'], ['ripple', '', '물결'], ['curtain', '', '커튼'], ['zoom', '', '카드 확대'], ['blur', '', '흐림'], ['shatter', '', '총 맞은 유리']], L.click)}
+      <h3>누르면 반짝</h3>${seg('tap', [['none', '', '없음'], ['heart', '', '♥ 하트'], ['star', '', '★ 별'], ['spark', '', '✦ 반짝이'], ['shot', '', '총알 자국']], L.tap)}`;
     const $ = s => el.querySelector(s);
     let ct; $('#css').addEventListener('input', e => { L.css = e.target.value; clearTimeout(ct); ct = setTimeout(() => commit({ css: true }), 300); el.querySelector('h3 .hint').textContent = `${L.css.length.toLocaleString()} / 100,000자`; });
     $('#css').addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); const t = e.target, s = t.selectionStart; t.setRangeText('  ', s, t.selectionEnd, 'end'); t.dispatchEvent(new Event('input')); } });

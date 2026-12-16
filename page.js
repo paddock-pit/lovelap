@@ -4,7 +4,7 @@ import { esc, ms, host, safeUrl, okColor, unseal, store, toast, healImages } fro
 import { SNS_SVG, SNS_COLORS, fontHref, CURSOR_GLYPH } from './data.js';
 import { SITE_HOST } from './config.js';
 import { mountMusic } from './music.js';
-import { mountEffects } from './effects.js';
+import { mountEffects, crackSvg } from './effects.js';
 
 const NEXT = { chevron_left: 'chevron_right', arrow_back: 'arrow_forward', arrow_back_ios_new: 'arrow_forward_ios', keyboard_double_arrow_left: 'keyboard_double_arrow_right', west: 'east' };
 
@@ -307,7 +307,7 @@ function wire(d, ctx, start) {
     if (!ctx.editing && look.click !== 'none') {
       ev?.preventDefault();
       clickFx(look.click, okColor(l.color, getComputedStyle(document.documentElement).getPropertyValue('--neon') || '#ff5ea8'), ev);
-      setTimeout(() => { const w = window.open(url, '_blank', 'noopener'); if (!w) location.href = url; }, 480);
+      setTimeout(() => { const w = window.open(url, '_blank', 'noopener'); if (!w) location.href = url; }, look.click === 'shatter' ? 700 : 480);
     } else if (l.lock) { const w = window.open(url, '_blank', 'noopener'); if (!w) location.href = url; }
   };
 
@@ -381,6 +381,7 @@ async function unlock(l, d, ctx) {
 
 /* 링크 누를 때 효과 */
 function clickFx(kind, color, ev) {
+  if (kind === 'shatter') return shatterFx(ev);
   const f = document.createElement('div');
   f.className = 'll-cfx cfx-' + kind;
   f.style.setProperty('--c', color.trim() || '#ff5ea8');
@@ -388,6 +389,17 @@ function clickFx(kind, color, ev) {
   f.style.setProperty('--x', x + 'px'); f.style.setProperty('--y', y + 'px');
   document.body.appendChild(f);
   setTimeout(() => f.remove(), 900);
+}
+
+/* 링크 누를 때: 총 맞은 유리처럼 화면이 깨져요 */
+function shatterFx(ev) {
+  const x = ev?.clientX ?? innerWidth / 2, y = ev?.clientY ?? innerHeight / 2;
+  const R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  const f = document.createElement('div'); f.className = 'll-shatter';
+  f.innerHTML = `<i class="sh-flash" style="left:${x}px;top:${y}px"></i><span style="left:${x}px;top:${y}px">${crackSvg(R, 14, 4, 'rgba(255,255,255,.9)')}</span><i class="sh-hole" style="left:${x}px;top:${y}px"></i>`;
+  document.body.appendChild(f);
+  const r = document.getElementById('ll-root'); r?.classList.remove('ll-shake'); void r?.offsetWidth; r?.classList.add('ll-shake');
+  setTimeout(() => f.remove(), 1100);
 }
 
 /* 시계 · 곡 변수: var(--ll-time) 같은 것 */

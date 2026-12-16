@@ -1,6 +1,25 @@
 // 누르면 반짝 · 카드 기울기 · 커서 모양 · 커서 꾸밈
 import { CURSOR_GLYPH } from './data.js';
 
+/* 금 간 자국 SVG — r: 반지름, n: 금 갈래 수, rings: 둥근 금 줄 수 */
+export function crackSvg(r, n, rings, color = '#fff') {
+  const rnd = (a, b) => a + Math.random() * (b - a), P = [];
+  const ang = []; for (let i = 0; i < n; i++) ang.push((i / n) * Math.PI * 2 + rnd(-.25, .25));
+  // 바깥으로 뻗는 금 (꺾이며)
+  ang.forEach(a => {
+    let x = 0, y = 0, d = 0, s = `M0 0`; const len = r * rnd(.55, 1);
+    while (d < len) { const st = rnd(r * .08, r * .18); d += st; const aa = a + rnd(-.18, .18); x = Math.cos(aa) * d; y = Math.sin(aa) * d; s += ` L${x.toFixed(1)} ${y.toFixed(1)}`; }
+    P.push(`<path d="${s}" stroke-width="${rnd(.6, 1.6).toFixed(2)}"/>`);
+  });
+  // 갈래 사이를 잇는 둥근 금
+  for (let k = 1; k <= rings; k++) {
+    const rr = r * (k / (rings + 1)) * rnd(.8, 1.1); let s = '';
+    ang.forEach((a, i) => { if (Math.random() < .25) return; const q = rr * rnd(.85, 1.15); s += `${s && Math.random() > .3 ? 'L' : 'M'}${(Math.cos(a) * q).toFixed(1)} ${(Math.sin(a) * q).toFixed(1)} `; });
+    if (s) P.push(`<path d="${s}" stroke-width=".7" opacity=".8"/>`);
+  }
+  return `<svg viewBox="${-r} ${-r} ${r * 2} ${r * 2}" width="${r * 2}" height="${r * 2}" fill="none" stroke="${color}" stroke-linecap="round" stroke-linejoin="round">${P.join('')}</svg>`;
+}
+
 let off = [];
 const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const on = (t, ev, fn, o) => { t.addEventListener(ev, fn, o); off.push(() => t.removeEventListener(ev, fn, o)); };
@@ -35,6 +54,20 @@ export function mountEffects(look, opt = {}) {
         p.style.cssText = `left:${e.clientX}px;top:${e.clientY}px;--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px;color:${color}`;
         document.body.appendChild(p); setTimeout(() => p.remove(), 800);
       }
+    });
+  }
+
+  // 누르면 총알 자국 (화면이 흔들리고 금 간 구멍이 남아요)
+  if (look.tap === 'shot') {
+    on(document, 'pointerdown', e => {
+      if (e.composedPath().some(n => n.id === 'll-editor-host')) return;
+      const x = e.clientX, y = e.clientY;
+      const fl = document.createElement('i'); fl.className = 'll-muzzle'; fl.style.cssText = `left:${x}px;top:${y}px`;
+      const h = document.createElement('i'); h.className = 'll-hole'; h.style.cssText = `left:${x}px;top:${y}px`;
+      h.innerHTML = crackSvg(38, 9, 2, 'rgba(255,255,255,.85)') + '<b></b>';
+      document.body.append(fl, h);
+      const r = document.getElementById('ll-root'); r?.classList.remove('ll-shake'); void r?.offsetWidth; r?.classList.add('ll-shake');
+      setTimeout(() => fl.remove(), 260); setTimeout(() => h.remove(), 2600);
     });
   }
 
