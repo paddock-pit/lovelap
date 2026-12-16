@@ -76,7 +76,16 @@ async function home() {
 async function claim() {
   const box = $('#extra');
   if (INVITE_ONLY && !(await be.isAllowed())) {
-    box.innerHTML = `<div class="scard"><b>초대된 계정만 만들 수 있어요</b><p>지금 계정: ${esc(be.user()?.email || '')}<br>이 이메일을 운영자에게 알려 주세요.</p></div>`;
+    box.innerHTML = `<div class="scard"><b>초대코드를 넣어 주세요</b><p>러브랩은 초대받은 사람만 만들 수 있어요. 받은 코드를 넣으면 이 계정(${esc(be.user()?.email || '')})으로 가입돼요.</p>
+      <div class="srow"><input id="code" placeholder="LAP-XXXX-XXXX" autocapitalize="characters" autocomplete="off" maxlength="20" style="text-transform:uppercase;letter-spacing:.06em"><button class="sbtn pri" id="cok">확인</button></div><p class="err" id="cerr"></p></div>`;
+    $('#code').focus();
+    const go2 = async () => {
+      const code = $('#code').value.trim().toUpperCase().replace(/\s+/g, '');
+      if (!/^LAP-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) { $('#cerr').textContent = '코드 모양을 확인해 주세요 (LAP-XXXX-XXXX)'; return; }
+      try { await be.redeem(code); toast('초대코드 확인!'); claim(); }
+      catch (e) { $('#cerr').textContent = e.message === 'used' ? '이미 다른 사람이 쓴 코드예요' : e.message === 'nocode' ? '없는 코드예요' : '확인하지 못했어요. 잠시 뒤 다시 해 주세요'; }
+    };
+    $('#cok').onclick = go2; $('#code').onkeydown = e => { if (e.key === 'Enter') go2(); };
     return;
   }
   box.innerHTML = `<div class="scard"><b>내 주소 정하기</b><p>영문 소문자 · 숫자 · - 로 20자까지</p>
@@ -87,6 +96,7 @@ async function claim() {
     const h = $('#h').value.trim().toLowerCase();
     if (!/^[a-z0-9-]{1,20}$/.test(h)) return toast('영문 소문자 · 숫자 · - 로 20자까지');
     if (RESERVED.includes(h)) return toast('쓸 수 없는 주소예요');
+    if (!be.isAdmin() && (await be.reserved()).includes(h)) return toast('예약된 주소라 쓸 수 없어요');
     try {
       if (!(await be.handleFree(h))) return toast('이미 쓰는 주소예요');
       await be.create(h, defaultPage(h)); go(h);

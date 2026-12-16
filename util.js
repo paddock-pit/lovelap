@@ -62,9 +62,27 @@ export async function shrinkImage(file, max = 1600, q = .82) {
   const c = document.createElement('canvas');
   c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  let out = c.toDataURL('image/webp', q);
-  if (!out.startsWith('data:image/webp')) out = c.toDataURL('image/jpeg', q);
+  // 어느 폰 · 앱 브라우저에서도 열리게 JPG로 저장 (투명한 PNG만 PNG)
+  const keepPng = /png/.test(file.type) && hasAlpha(c);
+  const out = keepPng ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', q);
   return out;
+}
+function hasAlpha(c) {
+  try { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 16) if (d[i] < 250) return true; } catch { }
+  return false;
+}
+/* 사진이 엑박이면 잠깐 뒤 다시 불러오기 (2번까지) */
+export function healImages(root = document) {
+  root.querySelectorAll('img').forEach(im => {
+    if (im.dataset.heal) return; im.dataset.heal = '0';
+    const retry = () => {
+      const n = +im.dataset.heal; if (n >= 2) { im.classList.add('img-fail'); return; }
+      im.dataset.heal = n + 1;
+      setTimeout(() => { const u = new URL(im.src, location.href); u.searchParams.set('r', Date.now()); im.src = u.href; }, 800 * (n + 1));
+    };
+    im.addEventListener('error', retry);
+    if (im.complete && im.naturalWidth === 0 && im.src) retry();
+  });
 }
 export function pickFile(accept) {
   return new Promise(res => {

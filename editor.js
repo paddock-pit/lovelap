@@ -421,8 +421,13 @@ export function mountEditor(ctx) {
       <h3>주소 바꾸기 <span class="hint" style="margin:0">30일에 한 번</span></h3>
       <div class="row"><input type="text" id="nh" placeholder="새 주소 (영문 소문자 · 숫자 · -)" autocapitalize="off" maxlength="20"><button class="btn sm" id="chh" ${Date.now() < nextOk ? 'disabled' : ''}>${ms('drive_file_move')}바꾸기</button></div>
       <p class="hint">${Date.now() < nextOk ? `다음 변경은 ${new Date(nextOk).toLocaleDateString('ko-KR')}부터 돼요.` : '옛 주소는 7일 동안 새 주소로 넘겨 줘요.'}</p>
-      ${admin ? `<h3>트친 초대</h3><p class="hint">트친의 구글 이메일을 넣으면 그 계정으로 가입할 수 있어요.</p>
-        <div class="row"><input type="email" id="al" placeholder="friend@gmail.com" autocapitalize="off"><button class="btn sm" id="aladd">초대</button></div><div id="alls"></div>` : ''}
+      ${admin ? `<h3>트친 초대 · 초대코드</h3><p class="hint">코드를 만들어 트친에게 보내면, 트친이 러브랩에 구글로 로그인한 뒤 그 코드를 넣고 가입해요. 코드 하나에 한 사람만 쓸 수 있어요.</p>
+        <button class="btn pri sm" id="mkcode">${ms('add')}초대코드 만들기</button><div id="codes" style="margin-top:8px"></div>
+        <h3>막아 둘 주소</h3><p class="hint">여기 넣은 주소는 다른 사람이 만들 수 없어요 (나는 쓸 수 있어요). 쉼표나 줄바꿈으로 나눠 적어요.</p>
+        <textarea id="resv" rows="3" placeholder="demon, dieter, hanya" style="width:100%;box-sizing:border-box"></textarea>
+        <button class="btn sm" id="resvsave" style="margin-top:6px">${ms('block')}막기 저장</button>
+        <details style="margin-top:10px"><summary class="hint" style="cursor:pointer">가입된 계정 목록 · 이메일로 직접 초대</summary>
+        <div class="row" style="margin-top:8px"><input type="email" id="al" placeholder="friend@gmail.com" autocapitalize="off"><button class="btn sm" id="aladd">초대</button></div><div id="alls"></div></details>` : ''}
       <h3>내 페이지들</h3>
       <p class="hint">같은 계정으로 페이지를 여러 개 만들 수 있어요 (예: yvan · demon · dieter). 페이지마다 링크와 인포가 따로예요.</p>
       <a class="btn" href="${esc(ctx.pageUrl(''))}">${ms('add')}페이지 목록 · 새로 만들기</a>
@@ -483,11 +488,29 @@ export function mountEditor(ctx) {
       const n = $('#nh').value.trim().toLowerCase();
       if (!/^[a-z0-9-]{1,20}$/.test(n)) return toast('영문 소문자 · 숫자 · - 로 20자까지');
       if (!(await ask({ title: `주소를 ${n} 으로 바꿀까요?`, body: '30일 동안 다시 못 바꿔요. 옛 주소는 7일 동안 새 주소로 넘겨 줘요.', ok: '바꾸기' }))) return;
+      if (!ctx.be.isAdmin() && (await ctx.be.reserved()).includes(n)) return toast('예약된 주소라 쓸 수 없어요');
       try { await ctx.be.changeHandle(ctx.handle, n); toast('바꿨어요'); ctx.onHandleChanged(n); } catch (e) { toast(e.message === 'taken' ? '이미 쓰는 주소예요' : '바꾸지 못했어요'); }
     };
     if (admin) {
       const paintAl = async () => { const L = await ctx.be.listAllow().catch(() => []); $('#alls').innerHTML = L.map(e => `<div class="row" style="justify-content:space-between;margin-top:6px"><span>${esc(e)}</span><button class="btn sm" data-rm="${esc(e)}">빼기</button></div>`).join('') || '<p class="hint" style="margin-top:6px">초대한 계정이 없어요.</p>'; $('#alls').querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => { await ctx.be.delAllow(b.dataset.rm); paintAl(); }); };
       paintAl();
+      const paintCodes = async () => {
+        const L = await ctx.be.listInvites().catch(() => []);
+        $('#codes').innerHTML = L.map(c => `<div class="box" style="display:flex;align-items:center;gap:8px;padding:8px 10px;margin:6px 0">
+          <b style="font-family:ui-monospace,monospace;letter-spacing:.04em;flex:1">${esc(c.code)}</b>
+          <span class="hint" style="margin:0">${c.usedBy ? '사용됨 · ' + esc(c.usedEmail || '') : '아직 안 씀'}</span>
+          ${c.usedBy ? '' : `<button class="btn sm" data-cc="${esc(c.code)}">${ms('content_copy')}복사</button>`}
+          <button class="ib" data-cd="${esc(c.code)}" aria-label="지우기">${ms('delete')}</button></div>`).join('') || '<p class="hint" style="margin:0">만든 코드가 없어요.</p>';
+        $('#codes').querySelectorAll('[data-cc]').forEach(b => b.onclick = () => copy(`러브랩 초대코드: ${b.dataset.cc}\n${ctx.pageUrl('')} 에서 구글로 로그인 → 「내 페이지 만들기」 → 코드 넣기`));
+        $('#codes').querySelectorAll('[data-cd]').forEach(b => b.onclick = async () => { if (await ask({ title: `${b.dataset.cd} 코드를 지울까요?`, body: '이미 가입한 사람은 그대로예요.', ok: '지우기', danger: true })) { await ctx.be.delInvite(b.dataset.cd); paintCodes(); } });
+      };
+      paintCodes();
+      ctx.be.reserved().then(l => { $('#resv').value = l.join(', '); });
+      $('#resvsave').onclick = async () => {
+        const l = [...new Set($('#resv').value.toLowerCase().split(/[\s,]+/).map(s => s.replace(/^.*\//, '')).filter(s => /^[a-z0-9-]{1,20}$/.test(s)))];
+        try { await ctx.be.setReserved(l); $('#resv').value = l.join(', '); toast(`주소 ${l.length}개를 막았어요`); } catch (e) { console.error(e); toast('저장하지 못했어요'); }
+      };
+      $('#mkcode').onclick = async () => { try { const c = await ctx.be.makeInvite(); toast(c + ' 만들었어요'); paintCodes(); } catch (e) { console.error(e); toast('만들지 못했어요'); } };
       $('#aladd').onclick = async () => { const v = $('#al').value.trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return toast('이메일을 확인해 주세요'); await ctx.be.addAllow(v); $('#al').value = ''; toast('초대했어요'); paintAl(); };
     }
     $('#out').onclick = async () => { await ctx.be.logout(); location.reload(); };

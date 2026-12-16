@@ -1,6 +1,6 @@
 // 방문자에게 보이는 링크 페이지
 // 러브링크와 같은 뼈대(class 이름)라서, 쓰던 자유 CSS가 그대로 먹어요.
-import { esc, ms, host, safeUrl, okColor, unseal, store, toast } from './util.js';
+import { esc, ms, host, safeUrl, okColor, unseal, store, toast, healImages } from './util.js';
 import { SNS_SVG, SNS_COLORS, fontHref, CURSOR_GLYPH } from './data.js';
 import { SITE_HOST } from './config.js';
 import { mountMusic } from './music.js';
@@ -255,6 +255,7 @@ export function renderPage(d, ctx) {
     <div id="page" class="page enter-${look.enter}">${prof}<div class="pmain">${main}${empty}${nowPanel}</div>${snsRow(p)}${foot}</div>`;
 
   wire(d, ctx, active);
+  healImages(ctx.root);
   return active;
 }
 

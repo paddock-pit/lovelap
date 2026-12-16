@@ -4,6 +4,11 @@ import { uid as rid, defaultPage } from './data.js';
 import { todayKey } from './util.js';
 
 const DAY = 86400000;
+// 헷갈리는 글자(0 O 1 I L) 뺀 초대코드: LAP-XXXX-XXXX
+export function inviteCode() {
+  const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; const r = crypto.getRandomValues(new Uint8Array(8));
+  const s = [...r].map(x => A[x % A.length]).join(''); return `LAP-${s.slice(0, 4)}-${s.slice(4)}`;
+}
 
 /* ───────── 체험 모드 ───────── */
 function demo() {
@@ -41,6 +46,8 @@ function demo() {
     async userDoc() { return db.users[user?.uid] || {}; },
     async setUserDoc(patch) { db.users[user.uid] = { ...(db.users[user.uid] || {}), ...patch }; save(); },
     async handleFree(h) { const p = db.pages[h]; return !p || (p.movedTo && p.until < Date.now()); },
+    async reserved() { return db.reserved || []; },
+    async setReserved(l) { db.reserved = l; save(); },
     async create(h, data) {
       if (!(await this.handleFree(h))) throw new Error('taken');
       db.pages[h] = { uid: user.uid, privacy: 'public', data, updated: Date.now() };
@@ -92,7 +99,11 @@ function demo() {
     async setNotice(n) { db.notice = n; save(); },
     async listAllow() { return Object.keys(db.allow); },
     async addAllow(e) { db.allow[e.toLowerCase()] = 1; save(); },
-    async delAllow(e) { delete db.allow[e]; save(); }
+    async delAllow(e) { delete db.allow[e]; save(); },
+    async makeInvite() { const code = inviteCode(); (db.invites ??= {})[code] = { by: user.uid, at: Date.now(), usedBy: null, usedEmail: null }; save(); return code; },
+    async listInvites() { return Object.entries(db.invites || {}).map(([code, v]) => ({ code, ...v })).sort((a, b) => b.at - a.at); },
+    async delInvite(c) { delete db.invites[c]; save(); },
+    async redeem(code) { const c = (db.invites || {})[code]; if (!c) throw new Error('nocode'); if (c.usedBy && c.usedBy !== user.uid) throw new Error('used'); c.usedBy = user.uid; c.usedEmail = user.email; db.allow[user.email.toLowerCase()] = 1; save(); }
   };
 }
 
@@ -145,6 +156,8 @@ async function firebase(cfg) {
     async myHandles() { const s = await getDoc(D('users', me().uid)); if (!s.exists()) return []; const u = s.data(); return [...new Set([...(u.handles || []), ...(u.handle ? [u.handle] : [])])]; },
     async userDoc() { const s = await getDoc(D('users', me().uid)); return s.exists() ? s.data() : {}; },
     setUserDoc: patch => setDoc(D('users', me().uid), patch, { merge: true }),
+    async reserved() { const s = await getDoc(D('config', 'reserved')).catch(() => null); return s?.exists() ? (s.data().list || []) : []; },
+    setReserved: l => setDoc(D('config', 'reserved'), { list: l }),
     async handleFree(h) {
       const s = await getDoc(D('pages', h)); if (!s.exists()) return !(await getDoc(D('aliases', h))).exists();
       const p = s.data(); return !!(p.movedTo && ms(p.until) < Date.now());
@@ -225,7 +238,19 @@ async function firebase(cfg) {
     setNotice: n => setDoc(D('config', 'notice'), n),
     async listAllow() { return (await getDocs(collection(db, 'allow'))).docs.map(d => d.id); },
     addAllow: e => setDoc(D('allow', e.toLowerCase()), { at: serverTimestamp() }),
-    delAllow: e => deleteDoc(D('allow', e))
+    delAllow: e => deleteDoc(D('allow', e)),
+    async makeInvite() { const code = inviteCode(); await setDoc(D('invites', code), { by: me().uid, at: serverTimestamp(), usedBy: null, usedEmail: null }); return code; },
+    listInvites: () => list(query(collection(db, 'invites'), orderBy('at', 'desc'), limit(100))).then(a => a.map(x => ({ ...x, code: x.id }))),
+    delInvite: c => deleteDoc(D('invites', c)),
+    async redeem(code) {
+      const u = me(); const s = await getDoc(D('invites', code));
+      if (!s.exists()) throw new Error('nocode');
+      const v = s.data(); if (v.usedBy && v.usedBy !== u.uid) throw new Error('used');
+      const em = (u.email || '').toLowerCase(); const b = writeBatch(db);
+      if (!v.usedBy) b.update(D('invites', code), { usedBy: u.uid, usedEmail: em, usedAt: serverTimestamp() });
+      b.set(D('allow', em), { at: serverTimestamp(), code });
+      await b.commit();
+    }
   };
 }
 
